@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LEITSTAND — Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #faf7ef;
+    --surface: #ffffff;
+    --surface-2: #f4f0e4;
+    --border: #e7e1cf;
+    --accent: #ffd400;
+    --accent-dim: #e0ba00;
+    --accent-2: #2f6f5e;
+    --text: #17150f;
+    --text-dim: #6b6656;
+    --danger: #c1392b;
+    --good: #2e7d32;
+    --sidebar-bg: #0d0d0d;
+    --sidebar-text: #d8d8d8;
+    --sidebar-text-dim: #8a8a8a;
+    --sidebar-border: #262626;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(255,212,0,0.12), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:'Space Grotesk',sans-serif;
+    min-height:100vh;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  ::selection{background:var(--accent);color:#17150f;}
+  a{color:var(--accent-2);}
+  button{font-family:inherit;cursor:pointer;}
+  input,textarea,select{font-family:inherit;}
+
+  /* ---- Layout ---- */
+  .app{display:grid;grid-template-columns:240px 1fr;min-height:100vh;}
+  @media (max-width:880px){
+    .app{grid-template-columns:1fr;}
+    .sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;z-index:50;
+      transform:translateX(-100%);transition:transform .25s ease;}
+    .sidebar.open{transform:translateX(0);}
+    .hamburger{display:flex !important;}
+    .scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;}
+    .scrim.show{display:block;}
+  }
+
+  .sidebar{
+    background:var(--sidebar-bg);
+    border-right:1px solid var(--sidebar-border);
+    display:flex;flex-direction:column;
+    padding:20px 0;
+  }
+  .brand{
+    padding:0 20px 20px 20px;
+    border-bottom:1px solid var(--sidebar-border);
+    margin-bottom:14px;
+  }
+  .brand .mark{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:'IBM Plex Mono',monospace;font-weight:600;letter-spacing:2px;
+    font-size:13px;color:var(--accent);
+  }
+  .brand .mark .dot{width:8px;height:8px;border-radius:50%;background:var(--good);
+    box-shadow:0 0 8px var(--good);animation:pulse 2.4s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .brand h1{font-size:15px;margin:8px 0 2px 0;font-weight:600;color:#fff;}
+  .brand p{font-size:11px;color:var(--sidebar-text-dim);margin:0;font-family:'IBM Plex Mono',monospace;}
+
+  .nav{display:flex;flex-direction:column;gap:2px;padding:0 10px;flex:1;}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 12px;border-radius:6px;border:none;background:transparent;
+    color:var(--sidebar-text-dim);text-align:left;font-size:13.5px;font-weight:500;
+    transition:background .15s, color .15s;
+  }
+  .nav-item .glyph{
+    width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;
+    font-family:'IBM Plex Mono',monospace;font-size:12px;border-radius:3px;
+    border:1px solid currentColor;opacity:.7;flex-shrink:0;
+  }
+  .nav-item:hover{background:#1a1a1a;color:var(--sidebar-text);}
+  .nav-item.active{background:var(--accent);color:#17150f;font-weight:700;}
+  .nav-item.active .glyph{border-color:#17150f;opacity:1;}
+
+  .sidebar-foot{padding:10px 10px 0 10px;border-top:1px solid var(--sidebar-border);margin-top:10px;padding-top:12px;}
+
+  .hamburger{
+    display:none;position:fixed;top:14px;left:14px;z-index:60;
+    width:38px;height:38px;border-radius:8px;background:var(--surface);
+    border:1px solid var(--border);color:var(--text);align-items:center;justify-content:center;
+  }
+
+  /* ---- Main ---- */
+  .main{padding:22px 30px 60px 30px;max-width:1180px;}
+  @media (max-width:880px){.main{padding:70px 16px 60px 16px;}}
+
+  .topbar{
+    display:flex;justify-content:space-between;align-items:flex-start;
+    margin-bottom:26px;flex-wrap:wrap;gap:14px;
+  }
+  .topbar .greet h2{font-size:24px;margin:0 0 4px 0;font-weight:600;}
+  .topbar .greet p{margin:0;color:var(--text-dim);font-size:13px;}
+  .clock{
+    font-family:'IBM Plex Mono',monospace;text-align:right;
+    background:var(--surface);border:1px solid var(--border);border-radius:8px;
+    padding:10px 16px;
+  }
+  .clock .time{font-size:20px;color:var(--accent);font-weight:600;letter-spacing:1px;}
+  .clock .date{font-size:11px;color:var(--text-dim);margin-top:2px;}
+
+  .section{display:none;}
+  .section.active{display:block;animation:fadein .2s ease;}
+  @keyframes fadein{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+  .section-head h3{font-size:18px;margin:0;font-weight:600;}
+  .section-head .eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);
+    letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;display:block;
+  }
+
+  .subtabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;}
+  .subtab{
+    padding:7px 14px;border-radius:20px;border:1px solid var(--border);
+    background:var(--surface);color:var(--text-dim);font-size:12.5px;font-weight:500;
+  }
+  .subtab.active{background:var(--accent);color:#17150f;border-color:var(--accent);}
+
+  .grid{display:grid;gap:14px;}
+  .grid.cols-4{grid-template-columns:repeat(4,1fr);}
+  .grid.cols-3{grid-template-columns:repeat(3,1fr);}
+  .grid.cols-2{grid-template-columns:repeat(2,1fr);}
+  @media (max-width:880px){.grid.cols-4,.grid.cols-3,.grid.cols-2{grid-template-columns:1fr 1fr;}}
+  @media (max-width:560px){.grid.cols-4,.grid.cols-3,.grid.cols-2{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:16px;
+  }
+  .stat-card .label{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;font-family:'IBM Plex Mono',monospace;}
+  .stat-card .value{font-size:26px;font-weight:700;color:var(--accent-2);margin-top:6px;}
+  .stat-card .sub{font-size:11.5px;color:var(--text-dim);margin-top:4px;}
+
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:16px;}
+  .panel h4{margin:0 0 12px 0;font-size:14px;font-weight:600;color:var(--text);}
+
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  input[type=text], input[type=date], input[type=number], input[type=url], textarea, select{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:6px;padding:8px 10px;font-size:13px;outline:none;
+  }
+  input:focus, textarea:focus, select:focus{border-color:var(--accent);}
+  textarea{resize:vertical;font-family:inherit;}
+  .btn{
+    background:var(--accent);color:#17150f;border:none;border-radius:6px;
+    padding:8px 14px;font-size:13px;font-weight:600;
+  }
+  .btn:hover{background:#ffe066;}
+  .btn.ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border);}
+  .btn.ghost:hover{color:var(--text);border-color:var(--accent);}
+  .btn.danger{background:transparent;color:var(--danger);border:1px solid var(--danger);}
+  .btn.small{padding:5px 10px;font-size:11.5px;}
+
+  .list-item{
+    display:flex;align-items:center;gap:10px;padding:10px 4px;
+    border-bottom:1px solid var(--border);
+  }
+  .list-item:last-child{border-bottom:none;}
+  .checkbox{
+    width:18px;height:18px;border-radius:4px;border:1.5px solid var(--text-dim);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;
+  }
+  .checkbox.done{background:var(--good);border-color:var(--good);color:#17150f;}
+  .tag{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;padding:2px 7px;border-radius:10px;
+    border:1px solid var(--border);color:var(--text-dim);text-transform:uppercase;
+  }
+  .tag.high{color:var(--danger);border-color:var(--danger);}
+  .tag.med{color:var(--accent);border-color:var(--accent);}
+  .tag.low{color:var(--accent-2);border-color:var(--accent-2);}
+
+  .empty{color:var(--text-dim);font-size:13px;font-style:italic;padding:14px 0;}
+
+  .habit-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+  .habit-row:last-child{border-bottom:none;}
+  .habit-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .streak-badge{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent-2);background:rgba(47,111,94,.12);padding:3px 8px;border-radius:10px;}
+
+  .bars{display:flex;align-items:flex-end;gap:6px;height:110px;}
+  .bar{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;position:relative;}
+  .bar.dim{background:var(--accent-2);}
+  .bar-label{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--text-dim);text-align:center;margin-top:6px;}
+
+  .mood-face{font-size:20px;}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+    background:var(--surface-2);border:1px solid var(--accent);color:var(--text);
+    padding:10px 18px;border-radius:8px;font-size:13px;z-index:100;
+    opacity:0;pointer-events:none;transition:opacity .25s, transform .25s;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px);}
+
+  .timer-display{font-family:'IBM Plex Mono',monospace;font-size:52px;font-weight:600;color:var(--accent-2);text-align:center;letter-spacing:2px;}
+
+  .goal-progress-track{height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:8px;}
+  .goal-progress-fill{height:100%;background:var(--accent-2);}
+
+  .settings-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);}
+  .settings-row:last-child{border-bottom:none;}
+  .switch{width:38px;height:20px;border-radius:20px;background:var(--surface-2);border:1px solid var(--border);position:relative;flex-shrink:0;}
+  .switch.on{background:var(--accent);border-color:var(--accent);}
+  .switch .knob{position:absolute;top:1px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--text-dim);transition:left .15s;}
+  .switch.on .knob{left:19px;background:#17150f;}
+
+  .link-row a{text-decoration:none;font-size:13px;}
+  .footer-note{color:var(--text-dim);font-size:11px;font-family:'IBM Plex Mono',monospace;margin-top:30px;text-align:center;}
+
+  /* ---- Hero ---- */
+  .hero{
+    position:relative;overflow:hidden;border-radius:14px;
+    background:#111 center/cover no-repeat;
+    border:1px solid var(--border);
+    padding:40px 32px;margin-bottom:26px;
+    min-height:280px;display:flex;align-items:flex-end;
+  }
+  .hero::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.55) 75%, rgba(0,0,0,.75) 100%);
+  }
+  .hero-inner{position:relative;z-index:1;max-width:680px;}
+  .hero-eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:10px;display:block;font-weight:600;}
+  .hero h1{font-size:32px;line-height:1.15;margin:0 0 12px 0;font-weight:700;color:#fff;}
+  .hero p{font-size:14.5px;color:#e6e6e6;margin:0 0 18px 0;line-height:1.55;}
+  .hero-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .hero-actions .tag{color:#17150f;background:var(--accent);border-color:var(--accent);font-weight:700;}
+  .hero-actions .btn.ghost{color:#fff;border-color:rgba(255,255,255,.5);}
+  .hero-edit-form{position:relative;z-index:1;display:grid;gap:8px;max-width:680px;background:rgba(0,0,0,.35);padding:14px;border-radius:10px;}
+  .hero-edit-form input, .hero-edit-form textarea{width:100%;}
+  @media (max-width:560px){.hero{padding:24px 20px;min-height:220px;} .hero h1{font-size:22px;}}
+
+  /* ---- Book / Video / Rich link cards ---- */
+  .book-card{display:flex;flex-direction:column;overflow:hidden;padding:0;}
+  .book-cover{width:100%;aspect-ratio:2/3;object-fit:cover;background:var(--surface-2);border-bottom:1px solid var(--border);}
+  .book-cover-fallback{width:100%;aspect-ratio:2/3;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:11px;font-family:'IBM Plex Mono',monospace;text-align:center;padding:10px;border-bottom:1px solid var(--border);}
+  .book-body{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1;}
+
+  .video-card{overflow:hidden;padding:0;}
+  .video-embed{position:relative;width:100%;padding-top:56.25%;background:#000;}
+  .video-embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+  .video-body{padding:12px;}
+
+  .link-card{display:flex;gap:12px;padding:12px;align-items:flex-start;}
+  .link-thumb{width:64px;height:64px;border-radius:8px;object-fit:cover;background:var(--surface-2);flex-shrink:0;}
+  .link-thumb-fallback{width:64px;height:64px;border-radius:8px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:16px;flex-shrink:0;}
+
+  .essay-card{padding:18px;}
+  .essay-meta{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .essay-title{font-size:15px;font-weight:600;margin:0 0 6px 0;}
+  .essay-excerpt{font-size:13px;color:var(--text-dim);line-height:1.6;white-space:pre-wrap;}
+  .essay-full{display:none;}
+  .essay-card.expanded .essay-excerpt.short{display:none;}
+  .essay-card.expanded .essay-full{display:block;}
+  .essay-toggle{background:none;border:none;color:var(--accent-2);font-size:12px;font-family:'IBM Plex Mono',monospace;padding:8px 0 0 0;}
+
+  /* ---- Module grid (dashboard) ---- */
+  .module-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:10px;}
+  @media (max-width:880px){.module-grid{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:560px){.module-grid{grid-template-columns:1fr;}}
+  .module-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:16px;text-align:center;transition:transform .12s, border-color .12s;
+  }
+  .module-card:hover{transform:translateY(-2px);border-color:var(--accent);}
+  .module-icon{
+    width:44px;height:44px;border-radius:10px;background:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-size:20px;
+    margin:0 auto 10px auto;color:#17150f;
+  }
+  .module-card h5{margin:0 0 4px 0;font-size:13.5px;color:var(--text);}
+  .module-card p{margin:0;font-size:11px;color:var(--text-dim);line-height:1.4;}
+
+  /* ---- Sticky notes / Mind Map ---- */
+  .sticky-board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  @media (max-width:880px){.sticky-board{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:560px){.sticky-board{grid-template-columns:1fr;}}
+  .sticky-note{border-radius:8px;padding:14px;min-height:110px;position:relative;box-shadow:0 3px 8px rgba(0,0,0,.08);}
+  .sticky-note textarea.note-text{background:transparent;border:none;width:100%;resize:none;font-size:13px;font-weight:600;min-height:70px;color:#17150f;}
+  .sticky-note .sticky-del{position:absolute;top:6px;right:8px;background:none;border:none;color:#17150f;opacity:.5;font-size:12px;}
+  .sticky-colors{display:flex;gap:6px;margin-bottom:12px;}
+  .sticky-swatch{width:22px;height:22px;border-radius:5px;border:2px solid transparent;}
+  .sticky-swatch.selected{border-color:var(--text);}
+
+  /* ---- Finance ---- */
+  .balance-hero{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+  .balance-value{font-size:30px;font-weight:700;font-family:'IBM Plex Mono',monospace;}
+  .balance-value.neg{color:var(--danger);}
+  .balance-value.pos{color:var(--good);}
+  .fin-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--border);}
+  .fin-row:last-child{border-bottom:none;}
+  .fin-amount.income{color:var(--good);}
+  .fin-amount.expense{color:var(--danger);}
+</style>
+</head>
+<body>
+
+<div class="scrim" id="scrim"></div>
+<button class="hamburger" id="hamburger">☰</button>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="mark"><span class="dot"></span>LEITSTAND</span>
+      <h1>Command Center</h1>
+      <p id="modcount">6 module aktiv</p>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item" data-section="overview"><span class="glyph">◎</span>Überblick</button>
+      <button class="nav-item" data-section="lifestyle"><span class="glyph">◐</span>Lifestyle &amp; Hobbys</button>
+      <button class="nav-item" data-section="operations"><span class="glyph">▣</span>Operationen</button>
+      <button class="nav-item" data-section="data"><span class="glyph">▲</span>Daten &amp; Analyse</button>
+      <button class="nav-item" data-section="community"><span class="glyph">◈</span>Community</button>
+      <button class="nav-item" data-section="education"><span class="glyph">◇</span>Bildung</button>
+    </nav>
+    <div class="sidebar-foot">
+      <button class="nav-item" data-section="settings"><span class="glyph">⚙</span>Einstellungen</button>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <div class="topbar">
+      <div class="greet">
+        <h2 id="greetTitle">Willkommen zurück</h2>
+        <p id="greetSub">Dein persönliches Kommandozentrum</p>
+      </div>
+      <div class="clock">
+        <div class="time mono" id="clockTime">--:--:--</div>
+        <div class="date" id="clockDate">-</div>
+      </div>
+    </div>
+
+    <!-- ÜBERBLICK -->
+    <section class="section" id="sec-overview">
+      <div class="hero" id="heroBlock"></div>
+      <div class="section-head">
+        <div><span class="eyebrow">Status-Übersicht</span><h3>Überblick</h3></div>
+      </div>
+      <div class="grid cols-4" id="overviewStats"></div>
+      <div class="grid cols-2" style="margin-top:16px;">
+        <div class="panel">
+          <h4>Heutige Gewohnheiten</h4>
+          <div id="overviewHabits"></div>
+        </div>
+        <div class="panel">
+          <h4>Schnell erfassen</h4>
+          <div class="row" style="margin-bottom:10px;">
+            <input type="text" id="quickTaskInput" placeholder="Neue Aufgabe…" style="flex:1;min-width:140px;">
+            <button class="btn" id="quickTaskAdd">Hinzufügen</button>
+          </div>
+          <div id="overviewTasks"></div>
+        </div>
+      </div>
+      <div class="section-head" style="margin-top:26px;">
+        <div><span class="eyebrow">Navigation</span><h3>Deine Module</h3></div>
+      </div>
+      <div class="module-grid" id="moduleGrid"></div>
+    </section>
+
+    <!-- LIFESTYLE & HOBBYS -->
+    <section class="section" id="sec-lifestyle">
+      <div class="section-head">
+        <div><span class="eyebrow">Modul</span><h3>Lifestyle &amp; Hobbys</h3></div>
+      </div>
+      <div class="subtabs" id="lifestyleTabs">
+        <button class="subtab active" data-tab="habits">Habits</button>
+        <button class="subtab" data-tab="journal">Journal</button>
+        <button class="subtab" data-tab="workouts">Workouts</button>
+        <button class="subtab" data-tab="meditation">Meditation</button>
+        <button class="subtab" data-tab="supplements">Supplements</button>
+      </div>
+      <div id="lifestyleContent"></div>
+    </section>
+
+    <!-- OPERATIONEN -->
+    <section class="section" id="sec-operations">
+      <div class="section-head">
+        <div><span class="eyebrow">Modul</span><h3>Operationen</h3></div>
+      </div>
+      <div class="subtabs" id="opsTabs">
+        <button class="subtab active" data-tab="tasks">Aufgaben</button>
+        <button class="subtab" data-tab="deepwork">Deep Work</button>
+        <button class="subtab" data-tab="goals">Ziele</button>
+        <button class="subtab" data-tab="notes">Notizen</button>
+        <button class="subtab" data-tab="mindmap">Mind Map</button>
+        <button class="subtab" data-tab="finance">Finanzen</button>
+      </div>
+      <div id="opsContent"></div>
+    </section>
+
+    <!-- DATEN & ANALYSE -->
+    <section class="section" id="sec-data">
+      <div class="section-head">
+        <div><span class="eyebrow">Modul</span><h3>Daten &amp; Analyse</h3></div>
+      </div>
+      <div id="dataContent"></div>
+    </section>
+
+    <!-- COMMUNITY -->
+    <section class="section" id="sec-community">
+      <div class="section-head">
+        <div><span class="eyebrow">Modul · persönliches Logbuch</span><h3>Community</h3></div>
+      </div>
+      <p style="color:var(--text-dim);font-size:12.5px;margin-top:-8px;">Hinweis: Dies ist derzeit dein privates Reflexions-Logbuch — echte Mehrbenutzer-Community-Funktionen würden ein Backend mit Konten erfordern.</p>
+      <div class="panel">
+        <h4>Neuer Eintrag</h4>
+        <div class="row">
+          <select id="communityMood">
+            <option value="🔥">🔥 Motiviert</option>
+            <option value="🙂">🙂 Gut</option>
+            <option value="😐">😐 Neutral</option>
+            <option value="😩">😩 Schwierig</option>
+          </select>
+          <input type="text" id="communityInput" placeholder="Was möchtest du festhalten?" style="flex:1;min-width:160px;">
+          <button class="btn" id="communityAdd">Posten</button>
+        </div>
+      </div>
+      <div id="communityFeed"></div>
+    </section>
+
+    <!-- BILDUNG -->
+    <section class="section" id="sec-education">
+      <div class="section-head">
+        <div><span class="eyebrow">Modul</span><h3>Bildung</h3></div>
+      </div>
+      <div class="subtabs" id="eduTabs">
+        <button class="subtab active" data-tab="essays">Essays</button>
+        <button class="subtab" data-tab="reading">Bücher</button>
+        <button class="subtab" data-tab="videos">Videos</button>
+        <button class="subtab" data-tab="resources">Ressourcen</button>
+      </div>
+      <div id="eduContent"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="section" id="sec-settings">
+      <div class="section-head">
+        <div><span class="eyebrow">System</span><h3>Einstellungen</h3></div>
+      </div>
+      <div class="panel">
+        <h4>Profil</h4>
+        <div class="row">
+          <input type="text" id="profileName" placeholder="Dein Name">
+          <input type="text" id="profileRole" placeholder="Rolle / Fokus (z.B. Entwickler)">
+          <button class="btn" id="profileSave">Speichern</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h4>Sichtbare Module</h4>
+        <div id="settingsModules"></div>
+      </div>
+      <div class="panel">
+        <h4>Daten</h4>
+        <p style="color:var(--text-dim);font-size:12.5px;">Alle Daten werden lokal in deinem Browser-Speicher für dieses Artefakt gesichert.</p>
+        <button class="btn danger" id="resetAll">Alle Daten zurücksetzen</button>
+      </div>
+    </section>
+
+    <div class="footer-note">LEITSTAND · lokal gespeichert · v1.0</div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- storage helpers ---------------- */
+  async function load(key, fallback){
+    try{
+      const r = await window.storage.get(key, false);
+      if(r && r.value !== undefined) return JSON.parse(r.value);
+      return fallback;
+    }catch(e){ return fallback; }
+  }
+  async function save(key, value){
+    try{ await window.storage.set(key, JSON.stringify(value), false); }
+    catch(e){ console.error('storage save failed', key, e); }
+  }
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  const todayStr = () => new Date().toISOString().slice(0,10);
+  function fmtDate(d){
+    const dt = new Date(d + 'T00:00:00');
+    return dt.toLocaleDateString('de-DE', {day:'2-digit', month:'short'});
+  }
+  function last7Days(){
+    const days = [];
+    for(let i=6;i>=0;i--){
+      const d = new Date(); d.setDate(d.getDate()-i);
+      days.push(d.toISOString().slice(0,10));
+    }
+    return days;
+  }
+
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(()=>t.classList.remove('show'), 1800);
+  }
+
+  /* ---------------- state ---------------- */
+  const state = {
+    habits: [], journal: [], workouts: [], meditation: [],
+    tasks: [], deepwork: [], goals: [], notes: [],
+    reading: [], resources: [], community: [],
+    essays: [], videos: [], supplements: [], notesBoard: [], finance: [],
+    hero: { title:'Dein Kommandozentrum', subtitle:'Baue dein Leben Schritt für Schritt, mit Daten statt Vermutungen.', cta:'Leg direkt los — trag unten deine erste Aufgabe oder Gewohnheit ein.', image:'https://picsum.photos/id/1018/1600/700' },
+    settings: { modules: { lifestyle:true, operations:true, data:true, community:true, education:true }, profile:{name:'', role:''} }
+  };
+
+  const HABIT_COLORS = ['#c9a24b','#4e7c74','#c1554a','#6b9e78','#8a7038','#7c9dc9'];
+
+  async function loadAll(){
+    const [habits, journal, workouts, meditation, tasks, deepwork, goals, notes, reading, resources, community, settings, essays, videos, hero, supplements, notesBoard, finance] =
+      await Promise.all([
+        load('habits', []), load('journal', []), load('workouts', []), load('meditation', []),
+        load('tasks', []), load('deepwork', []), load('goals', []), load('notes', []),
+        load('reading', []), load('resources', []), load('community', []),
+        load('settings', state.settings),
+        load('essays', []), load('videos', []), load('hero', state.hero),
+        load('supplements', []), load('notesBoard', []), load('finance', [])
+      ]);
+    state.habits=habits; state.journal=journal; state.workouts=workouts; state.meditation=meditation;
+    state.tasks=tasks; state.deepwork=deepwork; state.goals=goals; state.notes=notes;
+    state.reading=reading; state.resources=resources; state.community=community;
+    state.settings = settings || state.settings;
+    if(!state.settings.profile) state.settings.profile = {name:'', role:''};
+    state.essays = essays; state.videos = videos;
+    state.hero = hero || state.hero;
+    state.supplements = supplements; state.notesBoard = notesBoard; state.finance = finance;
+  }
+
+  /* ---------------- navigation ---------------- */
+  const sectionIds = ['overview','lifestyle','operations','data','community','education','settings'];
+  function showSection(id){
+    sectionIds.forEach(s=>{
+      document.getElementById('sec-'+s).classList.toggle('active', s===id);
+    });
+    document.querySelectorAll('.nav-item').forEach(btn=>{
+      btn.classList.toggle('active', btn.dataset.section===id);
+    });
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('scrim').classList.remove('show');
+    if(id==='overview'){ renderOverview(); renderHero(); renderModuleGrid(); }
+    if(id==='lifestyle') renderLifestyle();
+    if(id==='operations') renderOps();
+    if(id==='data') renderData();
+    if(id==='community') renderCommunity();
+    if(id==='education') renderEdu();
+    if(id==='settings') renderSettings();
+  }
+  document.getElementById('nav').addEventListener('click', e=>{
+    const btn = e.target.closest('.nav-item');
+    if(btn) showSection(btn.dataset.section);
+  });
+  document.querySelector('.sidebar-foot').addEventListener('click', e=>{
+    const btn = e.target.closest('.nav-item');
+    if(btn) showSection(btn.dataset.section);
+  });
+  document.getElementById('hamburger').addEventListener('click', ()=>{
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('scrim').classList.add('show');
+  });
+  document.getElementById('scrim').addEventListener('click', ()=>{
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('scrim').classList.remove('show');
+  });
+
+  function applyModuleVisibility(){
+    const m = state.settings.modules;
+    const map = {lifestyle:'lifestyle', operations:'operations', data:'data', community:'community', education:'education'};
+    Object.keys(map).forEach(k=>{
+      const item = document.querySelector('.nav-item[data-section="'+k+'"]');
+      if(item) item.style.display = m[k] ? 'flex' : 'none';
+    });
+    const count = Object.values(m).filter(Boolean).length + 1;
+    document.getElementById('modcount').textContent = count + ' module aktiv';
+  }
+
+  function updateGreetSub(){
+    const p = state.settings.profile || {};
+    const el = document.getElementById('greetSub');
+    if(p.name){
+      el.textContent = p.role ? `${p.name} · ${p.role}` : p.name;
+    } else {
+      el.textContent = 'Dein persönliches Kommandozentrum';
+    }
+  }
+
+  /* ---------------- clock ---------------- */
+  function tickClock(){
+    const now = new Date();
+    document.getElementById('clockTime').textContent = now.toLocaleTimeString('de-DE');
+    document.getElementById('clockDate').textContent = now.toLocaleDateString('de-DE', {weekday:'long', day:'2-digit', month:'long', year:'numeric'});
+    const h = now.getHours();
+    document.getElementById('greetTitle').textContent = h<11 ? 'Guten Morgen' : h<18 ? 'Guten Tag' : 'Guten Abend';
+  }
+
+  /* ================= HERO ================= */
+  let heroEditing = false;
+  function renderHero(){
+    const el = document.getElementById('heroBlock');
+    el.style.backgroundImage = state.hero.image ? `url("${state.hero.image}")` : 'none';
+    if(heroEditing){
+      el.innerHTML = `
+        <div class="hero-edit-form">
+          <input type="text" id="heroTitleInput" value="${escapeHtml(state.hero.title)}" placeholder="Titel">
+          <textarea id="heroSubtitleInput" rows="2" placeholder="Untertitel">${escapeHtml(state.hero.subtitle)}</textarea>
+          <textarea id="heroCtaInput" rows="1" placeholder="Aufruf zum Handeln">${escapeHtml(state.hero.cta)}</textarea>
+          <input type="url" id="heroImageInput" value="${escapeHtml(state.hero.image||'')}" placeholder="Bild-URL">
+          <div class="row">
+            <button class="btn" id="heroSave">Speichern</button>
+            <button class="btn ghost" id="heroCancel">Abbrechen</button>
+          </div>
+        </div>`;
+      document.getElementById('heroSave').onclick = async ()=>{
+        state.hero = {
+          title: document.getElementById('heroTitleInput').value.trim() || state.hero.title,
+          subtitle: document.getElementById('heroSubtitleInput').value.trim(),
+          cta: document.getElementById('heroCtaInput').value.trim(),
+          image: document.getElementById('heroImageInput').value.trim()
+        };
+        await save('hero', state.hero);
+        heroEditing = false;
+        renderHero();
+        toast('Hero aktualisiert');
+      };
+      document.getElementById('heroCancel').onclick = ()=>{ heroEditing=false; renderHero(); };
+    } else {
+      el.innerHTML = `
+        <div class="hero-inner">
+          <span class="hero-eyebrow">Leitstand · ${new Date().toLocaleDateString('de-DE',{weekday:'long'})}</span>
+          <h1>${escapeHtml(state.hero.title)}</h1>
+          <p>${escapeHtml(state.hero.subtitle)}</p>
+          <div class="hero-actions">
+            <span class="tag" style="border-color:var(--accent);color:var(--accent);">${escapeHtml(state.hero.cta)}</span>
+            <button class="btn ghost small" id="heroEditBtn">Bearbeiten</button>
+          </div>
+        </div>`;
+      document.getElementById('heroEditBtn').onclick = ()=>{ heroEditing=true; renderHero(); };
+    }
+  }
+
+  /* ================= OVERVIEW ================= */
+  function renderOverview(){
+    const t = todayStr();
+    const openTasks = state.tasks.filter(x=>!x.done).length;
+    const doneToday = state.tasks.filter(x=>x.done && x.completedAt===t).length;
+    const habitsDoneToday = state.habits.filter(h=>h.history && h.history[t]).length;
+    const weekDeepwork = state.deepwork.filter(d=>last7Days().includes(d.date)).reduce((s,d)=>s+Number(d.duration||0),0);
+    const journalMonth = state.journal.filter(j=>j.date && j.date.slice(0,7)===t.slice(0,7)).length;
+
+    document.getElementById('overviewStats').innerHTML = `
+      <div class="card stat-card"><div class="label">Offene Aufgaben</div><div class="value">${openTasks}</div><div class="sub">${doneToday} heute erledigt</div></div>
+      <div class="card stat-card"><div class="label">Habits heute</div><div class="value">${habitsDoneToday}/${state.habits.length}</div><div class="sub">abgeschlossen</div></div>
+      <div class="card stat-card"><div class="label">Deep Work / 7T</div><div class="value">${weekDeepwork}</div><div class="sub">Minuten fokussiert</div></div>
+      <div class="card stat-card"><div class="label">Journal-Einträge</div><div class="value">${journalMonth}</div><div class="sub">diesen Monat</div></div>
+    `;
+
+    const hc = document.getElementById('overviewHabits');
+    if(state.habits.length===0){
+      hc.innerHTML = '<div class="empty">Noch keine Gewohnheiten. Lege welche im Modul „Lifestyle & Hobbys" an.</div>';
+    } else {
+      hc.innerHTML = state.habits.map(h=>{
+        const done = h.history && h.history[t];
+        return `<div class="habit-row">
+          <span class="habit-dot" style="background:${h.color}"></span>
+          <span style="flex:1;font-size:13.5px;">${escapeHtml(h.name)}</span>
+          <span class="streak-badge">${computeStreak(h)}🔥</span>
+          <button class="checkbox ${done?'done':''}" data-habit-toggle="${h.id}">${done?'✓':''}</button>
+        </div>`;
+      }).join('');
+    }
+
+    const tc = document.getElementById('overviewTasks');
+    const topTasks = state.tasks.filter(x=>!x.done).slice(0,5);
+    if(topTasks.length===0){
+      tc.innerHTML = '<div class="empty">Keine offenen Aufgaben. Gut gemacht.</div>';
+    } else {
+      tc.innerHTML = topTasks.map(x=>`
+        <div class="list-item">
+          <button class="checkbox" data-task-toggle="${x.id}"></button>
+          <span style="flex:1;font-size:13px;">${escapeHtml(x.text)}</span>
+          <span class="tag ${x.priority}">${x.priority}</span>
+        </div>`).join('');
+    }
+  }
+
+  document.getElementById('quickTaskAdd').addEventListener('click', async ()=>{
+    const input = document.getElementById('quickTaskInput');
+    if(!input.value.trim()) return;
+    state.tasks.unshift({id:uid(), text:input.value.trim(), priority:'med', due:'', done:false, createdAt:Date.now(), completedAt:null});
+    input.value='';
+    await save('tasks', state.tasks);
+    renderOverview();
+    toast('Aufgabe hinzugefügt');
+  });
+  document.getElementById('quickTaskInput').addEventListener('keydown', e=>{
+    if(e.key==='Enter') document.getElementById('quickTaskAdd').click();
+  });
+
+  document.getElementById('overviewHabits').addEventListener('click', async e=>{
+    const btn = e.target.closest('[data-habit-toggle]');
+    if(!btn) return;
+    toggleHabitToday(btn.dataset.habitToggle);
+    await save('habits', state.habits);
+    renderOverview();
+  });
+  document.getElementById('overviewTasks').addEventListener('click', async e=>{
+    const btn = e.target.closest('[data-task-toggle]');
+    if(!btn) return;
+    const task = state.tasks.find(x=>x.id===btn.dataset.taskToggle);
+    if(task){ task.done=true; task.completedAt=todayStr(); }
+    await save('tasks', state.tasks);
+    renderOverview();
+    toast('Aufgabe erledigt');
+  });
+
+  function toggleHabitToday(id){
+    const h = state.habits.find(x=>x.id===id);
+    if(!h) return;
+    h.history = h.history || {};
+    const t = todayStr();
+    if(h.history[t]) delete h.history[t]; else h.history[t]=true;
+  }
+  function computeStreak(h){
+    let streak=0;
+    let d = new Date();
+    while(true){
+      const key = d.toISOString().slice(0,10);
+      if(h.history && h.history[key]){ streak++; d.setDate(d.getDate()-1); }
+      else break;
+    }
+    return streak;
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  const MODULES = [
+    {icon:'✓', title:'Aufgaben', desc:'Planen, priorisieren, abhaken', section:'operations', tabVar:()=>opsTab='tasks', tabsFn:()=>document.querySelectorAll('#opsTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='tasks'))},
+    {icon:'◐', title:'Habits', desc:'Serien aufbauen, täglich abhaken', section:'lifestyle', tabVar:()=>lifestyleTab='habits', tabsFn:()=>document.querySelectorAll('#lifestyleTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='habits'))},
+    {icon:'◷', title:'Deep Work', desc:'Fokus-Timer & Sitzungsverlauf', section:'operations', tabVar:()=>opsTab='deepwork', tabsFn:()=>document.querySelectorAll('#opsTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='deepwork'))},
+    {icon:'◈', title:'Ziele', desc:'SMART-Ziele mit Fortschritt', section:'operations', tabVar:()=>opsTab='goals', tabsFn:()=>document.querySelectorAll('#opsTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='goals'))},
+    {icon:'✎', title:'Notizen', desc:'Freie Notizen mit Tags', section:'operations', tabVar:()=>opsTab='notes', tabsFn:()=>document.querySelectorAll('#opsTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='notes'))},
+    {icon:'✺', title:'Mind Map', desc:'Ideen als Sticky Notes', section:'operations', tabVar:()=>opsTab='mindmap', tabsFn:()=>document.querySelectorAll('#opsTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='mindmap'))},
+    {icon:'€', title:'Finanzen', desc:'Einnahmen, Ausgaben, Saldo', section:'operations', tabVar:()=>opsTab='finance', tabsFn:()=>document.querySelectorAll('#opsTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='finance'))},
+    {icon:'✍', title:'Journal', desc:'Täglicher Rückblick & Stimmung', section:'lifestyle', tabVar:()=>lifestyleTab='journal', tabsFn:()=>document.querySelectorAll('#lifestyleTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='journal'))},
+    {icon:'⛭', title:'Workouts', desc:'Training loggen', section:'lifestyle', tabVar:()=>lifestyleTab='workouts', tabsFn:()=>document.querySelectorAll('#lifestyleTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='workouts'))},
+    {icon:'☾', title:'Meditation', desc:'Timer & Sitzungshistorie', section:'lifestyle', tabVar:()=>lifestyleTab='meditation', tabsFn:()=>document.querySelectorAll('#lifestyleTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='meditation'))},
+    {icon:'⚕', title:'Supplements', desc:'Tägliche Einnahme tracken', section:'lifestyle', tabVar:()=>lifestyleTab='supplements', tabsFn:()=>document.querySelectorAll('#lifestyleTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='supplements'))},
+    {icon:'▲', title:'Analyse', desc:'Trends & Auswertungen', section:'data'},
+    {icon:'◈', title:'Community', desc:'Persönliches Logbuch', section:'community'},
+    {icon:'✒', title:'Essays', desc:'Lange Gedanken & Frameworks', section:'education', tabVar:()=>eduTab='essays', tabsFn:()=>document.querySelectorAll('#eduTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='essays'))},
+    {icon:'▤', title:'Bücher', desc:'Lesefortschritt mit Cover', section:'education', tabVar:()=>eduTab='reading', tabsFn:()=>document.querySelectorAll('#eduTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='reading'))},
+    {icon:'▶', title:'Videos', desc:'Kuratierte Video-Bibliothek', section:'education', tabVar:()=>eduTab='videos', tabsFn:()=>document.querySelectorAll('#eduTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab==='videos'))},
+    {icon:'⚙', title:'Einstellungen', desc:'Module & Profil verwalten', section:'settings'}
+  ];
+  function renderModuleGrid(){
+    const grid = document.getElementById('moduleGrid');
+    grid.innerHTML = MODULES.map((m,i)=>`
+      <button class="module-card" data-module-idx="${i}">
+        <div class="module-icon">${m.icon}</div>
+        <h5>${m.title}</h5>
+        <p>${m.desc}</p>
+      </button>
+    `).join('');
+    grid.onclick = e=>{
+      const btn = e.target.closest('[data-module-idx]');
+      if(!btn) return;
+      const m = MODULES[Number(btn.dataset.moduleIdx)];
+      showSection(m.section);
+      if(m.tabVar){ m.tabVar(); renderOpsOrLifestyleOrEdu(m.section); if(m.tabsFn) m.tabsFn(); }
+    };
+  }
+  function renderOpsOrLifestyleOrEdu(section){
+    if(section==='operations') renderOps();
+    if(section==='lifestyle') renderLifestyle();
+    if(section==='education') renderEdu();
+  }
+
+
+  /* ================= LIFESTYLE & HOBBYS ================= */
+  let lifestyleTab = 'habits';
+  document.getElementById('lifestyleTabs').addEventListener('click', e=>{
+    const btn = e.target.closest('.subtab');
+    if(!btn) return;
+    lifestyleTab = btn.dataset.tab;
+    document.querySelectorAll('#lifestyleTabs .subtab').forEach(b=>b.classList.toggle('active', b===btn));
+    renderLifestyle();
+  });
+
+  function renderLifestyle(){
+    const c = document.getElementById('lifestyleContent');
+    if(lifestyleTab==='habits') return renderHabitsTab(c);
+    if(lifestyleTab==='journal') return renderJournalTab(c);
+    if(lifestyleTab==='workouts') return renderWorkoutsTab(c);
+    if(lifestyleTab==='meditation') return renderMeditationTab(c);
+    if(lifestyleTab==='supplements') return renderSupplementsTab(c);
+  }
+
+  function renderHabitsTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Neue Gewohnheit</h4>
+        <div class="row">
+          <input type="text" id="newHabitName" placeholder="z.B. 10 Min. lesen">
+          <button class="btn" id="addHabitBtn">Anlegen</button>
+        </div>
+      </div>
+      <div class="panel"><h4>Deine Gewohnheiten</h4><div id="habitList"></div></div>
+    `;
+    const list = document.getElementById('habitList');
+    if(state.habits.length===0){ list.innerHTML='<div class="empty">Noch keine Gewohnheiten angelegt.</div>'; }
+    else {
+      list.innerHTML = state.habits.map(h=>{
+        const done = h.history && h.history[todayStr()];
+        return `<div class="habit-row">
+          <span class="habit-dot" style="background:${h.color}"></span>
+          <span style="flex:1;font-size:13.5px;">${escapeHtml(h.name)}</span>
+          <span class="streak-badge">${computeStreak(h)}🔥 Serie</span>
+          <button class="checkbox ${done?'done':''}" data-habit-toggle="${h.id}">${done?'✓':''}</button>
+          <button class="btn ghost small" data-habit-del="${h.id}">Löschen</button>
+        </div>`;
+      }).join('');
+    }
+    document.getElementById('addHabitBtn').onclick = async ()=>{
+      const inp = document.getElementById('newHabitName');
+      if(!inp.value.trim()) return;
+      state.habits.push({id:uid(), name:inp.value.trim(), color:HABIT_COLORS[state.habits.length%HABIT_COLORS.length], history:{}});
+      inp.value='';
+      await save('habits', state.habits);
+      renderHabitsTab(c);
+      toast('Gewohnheit angelegt');
+    };
+    list.onclick = async e=>{
+      const toggle = e.target.closest('[data-habit-toggle]');
+      const del = e.target.closest('[data-habit-del]');
+      if(toggle){ toggleHabitToday(toggle.dataset.habitToggle); await save('habits', state.habits); renderHabitsTab(c); }
+      if(del){ state.habits = state.habits.filter(h=>h.id!==del.dataset.habitDel); await save('habits', state.habits); renderHabitsTab(c); }
+    };
+  }
+
+  function renderJournalTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Neuer Eintrag</h4>
+        <div class="row" style="margin-bottom:8px;">
+          <select id="journalMood">
+            <option value="5">😄 Sehr gut</option>
+            <option value="4">🙂 Gut</option>
+            <option value="3" selected>😐 Neutral</option>
+            <option value="2">😕 Schwach</option>
+            <option value="1">😩 Schlecht</option>
+          </select>
+        </div>
+        <textarea id="journalText" rows="3" placeholder="Wie war dein Tag?" style="width:100%;"></textarea>
+        <div style="margin-top:8px;"><button class="btn" id="journalAdd">Speichern</button></div>
+      </div>
+      <div class="panel"><h4>Verlauf</h4><div id="journalList"></div></div>
+    `;
+    const list = document.getElementById('journalList');
+    const sorted = [...state.journal].sort((a,b)=>b.date.localeCompare(a.date));
+    const faces = {'5':'😄','4':'🙂','3':'😐','2':'😕','1':'😩'};
+    list.innerHTML = sorted.length ? sorted.map(j=>`
+      <div class="list-item" style="align-items:flex-start;">
+        <span class="mood-face">${faces[j.mood]||'😐'}</span>
+        <div style="flex:1;">
+          <div class="tag" style="margin-bottom:4px;">${fmtDate(j.date)}</div>
+          <div style="font-size:13px;">${escapeHtml(j.text)}</div>
+        </div>
+        <button class="btn ghost small" data-journal-del="${j.id}">✕</button>
+      </div>`).join('') : '<div class="empty">Noch keine Einträge.</div>';
+
+    document.getElementById('journalAdd').onclick = async ()=>{
+      const txt = document.getElementById('journalText').value.trim();
+      if(!txt) return;
+      state.journal.push({id:uid(), date:todayStr(), mood:document.getElementById('journalMood').value, text:txt});
+      await save('journal', state.journal);
+      renderJournalTab(c);
+      toast('Eintrag gespeichert');
+    };
+    list.onclick = async e=>{
+      const del = e.target.closest('[data-journal-del]');
+      if(del){ state.journal = state.journal.filter(j=>j.id!==del.dataset.journalDel); await save('journal', state.journal); renderJournalTab(c); }
+    };
+  }
+
+  function renderWorkoutsTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Training loggen</h4>
+        <div class="row">
+          <input type="text" id="woType" placeholder="Art (z.B. Laufen)">
+          <input type="number" id="woDuration" placeholder="Minuten" style="width:100px;">
+          <button class="btn" id="woAdd">Loggen</button>
+        </div>
+      </div>
+      <div class="panel"><h4>Verlauf</h4><div id="woList"></div></div>
+    `;
+    const list = document.getElementById('woList');
+    const sorted = [...state.workouts].sort((a,b)=>b.date.localeCompare(a.date));
+    list.innerHTML = sorted.length ? sorted.map(w=>`
+      <div class="list-item">
+        <span class="tag">${fmtDate(w.date)}</span>
+        <span style="flex:1;font-size:13px;">${escapeHtml(w.type)}</span>
+        <span class="mono" style="font-size:12px;color:var(--text-dim);">${w.duration} min</span>
+        <button class="btn ghost small" data-wo-del="${w.id}">✕</button>
+      </div>`).join('') : '<div class="empty">Noch keine Trainingseinheiten geloggt.</div>';
+
+    document.getElementById('woAdd').onclick = async ()=>{
+      const type = document.getElementById('woType').value.trim();
+      const dur = document.getElementById('woDuration').value;
+      if(!type || !dur) return;
+      state.workouts.push({id:uid(), date:todayStr(), type, duration:Number(dur)});
+      await save('workouts', state.workouts);
+      renderWorkoutsTab(c);
+      toast('Training geloggt');
+    };
+    list.onclick = async e=>{
+      const del = e.target.closest('[data-wo-del]');
+      if(del){ state.workouts = state.workouts.filter(w=>w.id!==del.dataset.woDel); await save('workouts', state.workouts); renderWorkoutsTab(c); }
+    };
+  }
+
+  let medTimer = { running:false, remaining:600, interval:null, duration:600 };
+  function renderMeditationTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Timer</h4>
+        <div class="timer-display mono" id="medDisplay">${fmtTime(medTimer.remaining)}</div>
+        <div class="row" style="justify-content:center;margin-top:12px;">
+          <button class="btn ghost small" data-med-preset="300">5 min</button>
+          <button class="btn ghost small" data-med-preset="600">10 min</button>
+          <button class="btn ghost small" data-med-preset="1200">20 min</button>
+        </div>
+        <div class="row" style="justify-content:center;margin-top:12px;">
+          <button class="btn" id="medStart">${medTimer.running?'Pause':'Start'}</button>
+          <button class="btn ghost" id="medReset">Zurücksetzen</button>
+        </div>
+      </div>
+      <div class="panel"><h4>Verlauf</h4><div id="medList"></div></div>
+    `;
+    const list = document.getElementById('medList');
+    const sorted = [...state.meditation].sort((a,b)=>b.date.localeCompare(a.date));
+    list.innerHTML = sorted.length ? sorted.map(m=>`
+      <div class="list-item">
+        <span class="tag">${fmtDate(m.date)}</span>
+        <span style="flex:1;font-size:13px;">Sitzung</span>
+        <span class="mono" style="font-size:12px;color:var(--text-dim);">${Math.round(m.duration/60)} min</span>
+      </div>`).join('') : '<div class="empty">Noch keine Meditationssitzungen.</div>';
+
+    c.querySelectorAll('[data-med-preset]').forEach(btn=>{
+      btn.onclick = ()=>{
+        clearInterval(medTimer.interval); medTimer.running=false;
+        medTimer.duration = Number(btn.dataset.medPreset);
+        medTimer.remaining = medTimer.duration;
+        document.getElementById('medDisplay').textContent = fmtTime(medTimer.remaining);
+        document.getElementById('medStart').textContent = 'Start';
+      };
+    });
+    document.getElementById('medStart').onclick = ()=>{
+      medTimer.running = !medTimer.running;
+      document.getElementById('medStart').textContent = medTimer.running ? 'Pause' : 'Start';
+      if(medTimer.running){
+        medTimer.interval = setInterval(async ()=>{
+          medTimer.remaining--;
+          const disp = document.getElementById('medDisplay');
+          if(disp) disp.textContent = fmtTime(medTimer.remaining);
+          if(medTimer.remaining<=0){
+            clearInterval(medTimer.interval); medTimer.running=false;
+            state.meditation.push({id:uid(), date:todayStr(), duration:medTimer.duration});
+            await save('meditation', state.meditation);
+            medTimer.remaining = medTimer.duration;
+            toast('Meditation abgeschlossen');
+            renderMeditationTab(c);
+          }
+        },1000);
+      } else {
+        clearInterval(medTimer.interval);
+      }
+    };
+    document.getElementById('medReset').onclick = ()=>{
+      clearInterval(medTimer.interval); medTimer.running=false;
+      medTimer.remaining = medTimer.duration;
+      document.getElementById('medDisplay').textContent = fmtTime(medTimer.remaining);
+      document.getElementById('medStart').textContent = 'Start';
+    };
+  }
+  function fmtTime(sec){
+    const m = Math.floor(sec/60), s = sec%60;
+    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  }
+
+  function renderSupplementsTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Supplement hinzufügen</h4>
+        <div class="row">
+          <input type="text" id="suppName" placeholder="Name (z.B. Vitamin D)">
+          <input type="text" id="suppDose" placeholder="Dosierung (z.B. 2000 IU)">
+          <button class="btn" id="suppAdd">Hinzufügen</button>
+        </div>
+      </div>
+      <div class="panel"><h4>Heutige Einnahme</h4><div id="suppList"></div></div>
+    `;
+    const list = document.getElementById('suppList');
+    const t = todayStr();
+    list.innerHTML = state.supplements.length ? state.supplements.map(s=>{
+      const taken = s.history && s.history[t];
+      return `<div class="list-item">
+        <button class="checkbox ${taken?'done':''}" data-supp-toggle="${s.id}">${taken?'✓':''}</button>
+        <span style="flex:1;font-size:13px;">${escapeHtml(s.name)}</span>
+        <span class="tag">${escapeHtml(s.dose||'—')}</span>
+        <button class="btn ghost small" data-supp-del="${s.id}">✕</button>
+      </div>`;
+    }).join('') : '<div class="empty">Noch keine Supplemente erfasst.</div>';
+
+    document.getElementById('suppAdd').onclick = async ()=>{
+      const name = document.getElementById('suppName').value.trim();
+      if(!name) return;
+      state.supplements.push({id:uid(), name, dose:document.getElementById('suppDose').value.trim(), history:{}});
+      await save('supplements', state.supplements);
+      renderSupplementsTab(c);
+      toast('Supplement hinzugefügt');
+    };
+    list.onclick = async e=>{
+      const toggle = e.target.closest('[data-supp-toggle]');
+      const del = e.target.closest('[data-supp-del]');
+      if(toggle){
+        const s = state.supplements.find(x=>x.id===toggle.dataset.suppToggle);
+        if(s){ s.history = s.history||{}; if(s.history[t]) delete s.history[t]; else s.history[t]=true; }
+        await save('supplements', state.supplements); renderSupplementsTab(c);
+      }
+      if(del){ state.supplements = state.supplements.filter(x=>x.id!==del.dataset.suppDel); await save('supplements', state.supplements); renderSupplementsTab(c); }
+    };
+  }
+
+  /* ================= OPERATIONEN ================= */
+  let opsTab = 'tasks';
+  document.getElementById('opsTabs').addEventListener('click', e=>{
+    const btn = e.target.closest('.subtab');
+    if(!btn) return;
+    opsTab = btn.dataset.tab;
+    document.querySelectorAll('#opsTabs .subtab').forEach(b=>b.classList.toggle('active', b===btn));
+    renderOps();
+  });
+
+  function renderOps(){
+    const c = document.getElementById('opsContent');
+    if(opsTab==='tasks') return renderTasksTab(c);
+    if(opsTab==='deepwork') return renderDeepworkTab(c);
+    if(opsTab==='goals') return renderGoalsTab(c);
+    if(opsTab==='notes') return renderNotesTab(c);
+    if(opsTab==='mindmap') return renderMindmapTab(c);
+    if(opsTab==='finance') return renderFinanceTab(c);
+  }
+
+  let taskFilter = 'all';
+  function renderTasksTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Neue Aufgabe</h4>
+        <div class="row">
+          <input type="text" id="taskText" placeholder="Aufgabe…" style="flex:1;min-width:160px;">
+          <select id="taskPriority"><option value="low">niedrig</option><option value="med" selected>mittel</option><option value="high">hoch</option></select>
+          <input type="date" id="taskDue">
+          <button class="btn" id="taskAdd">Hinzufügen</button>
+        </div>
+      </div>
+      <div class="subtabs">
+        <button class="subtab ${taskFilter==='all'?'active':''}" data-filter="all">Alle</button>
+        <button class="subtab ${taskFilter==='active'?'active':''}" data-filter="active">Offen</button>
+        <button class="subtab ${taskFilter==='done'?'active':''}" data-filter="done">Erledigt</button>
+      </div>
+      <div class="panel"><div id="taskList"></div></div>
+    `;
+    c.querySelectorAll('[data-filter]').forEach(b=>{
+      b.onclick = ()=>{ taskFilter=b.dataset.filter; renderTasksTab(c); };
+    });
+    const list = document.getElementById('taskList');
+    let items = state.tasks;
+    if(taskFilter==='active') items = items.filter(t=>!t.done);
+    if(taskFilter==='done') items = items.filter(t=>t.done);
+    list.innerHTML = items.length ? items.map(t=>`
+      <div class="list-item">
+        <button class="checkbox ${t.done?'done':''}" data-task-toggle="${t.id}">${t.done?'✓':''}</button>
+        <span style="flex:1;font-size:13px;${t.done?'text-decoration:line-through;color:var(--text-dim);':''}">${escapeHtml(t.text)}</span>
+        ${t.due?`<span class="tag">${fmtDate(t.due)}</span>`:''}
+        <span class="tag ${t.priority}">${t.priority}</span>
+        <button class="btn ghost small" data-task-del="${t.id}">✕</button>
+      </div>`).join('') : '<div class="empty">Keine Aufgaben in dieser Ansicht.</div>';
+
+    document.getElementById('taskAdd').onclick = async ()=>{
+      const txt = document.getElementById('taskText').value.trim();
+      if(!txt) return;
+      state.tasks.unshift({id:uid(), text:txt, priority:document.getElementById('taskPriority').value, due:document.getElementById('taskDue').value, done:false, createdAt:Date.now(), completedAt:null});
+      await save('tasks', state.tasks);
+      renderTasksTab(c);
+      toast('Aufgabe hinzugefügt');
+    };
+    list.onclick = async e=>{
+      const toggle = e.target.closest('[data-task-toggle]');
+      const del = e.target.closest('[data-task-del]');
+      if(toggle){
+        const t = state.tasks.find(x=>x.id===toggle.dataset.taskToggle);
+        if(t){ t.done=!t.done; t.completedAt = t.done ? todayStr() : null; }
+        await save('tasks', state.tasks); renderTasksTab(c);
+      }
+      if(del){ state.tasks = state.tasks.filter(x=>x.id!==del.dataset.taskDel); await save('tasks', state.tasks); renderTasksTab(c); }
+    };
+  }
+
+  let dwTimer = { running:false, remaining:1500, duration:1500, interval:null };
+  function renderDeepworkTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Fokus-Timer</h4>
+        <div class="timer-display mono" id="dwDisplay">${fmtTime(dwTimer.remaining)}</div>
+        <div class="row" style="justify-content:center;margin-top:12px;">
+          <button class="btn ghost small" data-dw-preset="1500">25 min</button>
+          <button class="btn ghost small" data-dw-preset="2700">45 min</button>
+          <button class="btn ghost small" data-dw-preset="3600">60 min</button>
+        </div>
+        <div class="row" style="justify-content:center;margin-top:12px;">
+          <button class="btn" id="dwStart">${dwTimer.running?'Pause':'Start'}</button>
+          <button class="btn ghost" id="dwReset">Zurücksetzen</button>
+        </div>
+      </div>
+      <div class="panel"><h4>Sitzungen</h4><div id="dwList"></div></div>
+    `;
+    const list = document.getElementById('dwList');
+    const sorted = [...state.deepwork].sort((a,b)=>b.date.localeCompare(a.date));
+    list.innerHTML = sorted.length ? sorted.map(d=>`
+      <div class="list-item">
+        <span class="tag">${fmtDate(d.date)}</span>
+        <span style="flex:1;font-size:13px;">Fokus-Sitzung</span>
+        <span class="mono" style="font-size:12px;color:var(--text-dim);">${d.duration} min</span>
+      </div>`).join('') : '<div class="empty">Noch keine Deep-Work-Sitzungen.</div>';
+
+    c.querySelectorAll('[data-dw-preset]').forEach(btn=>{
+      btn.onclick = ()=>{
+        clearInterval(dwTimer.interval); dwTimer.running=false;
+        dwTimer.duration = Number(btn.dataset.dwPreset);
+        dwTimer.remaining = dwTimer.duration;
+        document.getElementById('dwDisplay').textContent = fmtTime(dwTimer.remaining);
+        document.getElementById('dwStart').textContent = 'Start';
+      };
+    });
+    document.getElementById('dwStart').onclick = ()=>{
+      dwTimer.running = !dwTimer.running;
+      document.getElementById('dwStart').textContent = dwTimer.running ? 'Pause' : 'Start';
+      if(dwTimer.running){
+        dwTimer.interval = setInterval(async ()=>{
+          dwTimer.remaining--;
+          const disp = document.getElementById('dwDisplay');
+          if(disp) disp.textContent = fmtTime(dwTimer.remaining);
+          if(dwTimer.remaining<=0){
+            clearInterval(dwTimer.interval); dwTimer.running=false;
+            state.deepwork.push({id:uid(), date:todayStr(), duration:Math.round(dwTimer.duration/60)});
+            await save('deepwork', state.deepwork);
+            dwTimer.remaining = dwTimer.duration;
+            toast('Deep-Work-Sitzung abgeschlossen');
+            renderDeepworkTab(c);
+          }
+        },1000);
+      } else clearInterval(dwTimer.interval);
+    };
+    document.getElementById('dwReset').onclick = ()=>{
+      clearInterval(dwTimer.interval); dwTimer.running=false;
+      dwTimer.remaining = dwTimer.duration;
+      document.getElementById('dwDisplay').textContent = fmtTime(dwTimer.remaining);
+      document.getElementById('dwStart').textContent = 'Start';
+    };
+  }
+
+  function renderGoalsTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>SMART-Ziel anlegen</h4>
+        <div class="grid cols-2">
+          <input type="text" id="goalTitle" placeholder="Titel">
+          <input type="number" id="goalProgress" placeholder="Fortschritt % (0-100)">
+          <textarea id="goalSpecific" placeholder="Spezifisch: Was genau?" rows="2"></textarea>
+          <textarea id="goalMeasurable" placeholder="Messbar: Woran erkennst du Erfolg?" rows="2"></textarea>
+          <textarea id="goalAchievable" placeholder="Erreichbar: Ist es realistisch?" rows="2"></textarea>
+          <textarea id="goalRelevant" placeholder="Relevant: Warum wichtig?" rows="2"></textarea>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <input type="date" id="goalTimebound">
+          <button class="btn" id="goalAdd">Ziel anlegen</button>
+        </div>
+      </div>
+      <div id="goalList"></div>
+    `;
+    const list = document.getElementById('goalList');
+    list.innerHTML = state.goals.length ? state.goals.map(g=>`
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;">
+          <h4 style="margin:0;">${escapeHtml(g.title)}</h4>
+          <button class="btn ghost small" data-goal-del="${g.id}">✕</button>
+        </div>
+        ${g.timebound?`<div class="tag" style="margin-top:4px;">Frist: ${fmtDate(g.timebound)}</div>`:''}
+        <div class="goal-progress-track"><div class="goal-progress-fill" style="width:${g.progress}%;"></div></div>
+        <div class="row" style="margin-top:8px;">
+          <input type="range" min="0" max="100" value="${g.progress}" data-goal-slider="${g.id}" style="flex:1;">
+          <span class="mono" style="font-size:12px;color:var(--accent-2);">${g.progress}%</span>
+        </div>
+      </div>
+    `).join('') : '<div class="empty">Noch keine Ziele definiert.</div>';
+
+    document.getElementById('goalAdd').onclick = async ()=>{
+      const title = document.getElementById('goalTitle').value.trim();
+      if(!title) return;
+      state.goals.push({
+        id:uid(), title,
+        specific:document.getElementById('goalSpecific').value,
+        measurable:document.getElementById('goalMeasurable').value,
+        achievable:document.getElementById('goalAchievable').value,
+        relevant:document.getElementById('goalRelevant').value,
+        timebound:document.getElementById('goalTimebound').value,
+        progress:Number(document.getElementById('goalProgress').value)||0
+      });
+      await save('goals', state.goals);
+      renderGoalsTab(c);
+      toast('Ziel angelegt');
+    };
+    list.querySelectorAll('[data-goal-slider]').forEach(s=>{
+      s.addEventListener('input', async ()=>{
+        const g = state.goals.find(x=>x.id===s.dataset.goalSlider);
+        if(g){ g.progress = Number(s.value); }
+        s.nextElementSibling.textContent = s.value+'%';
+        s.previousElementSibling ? null : null;
+        s.parentElement.previousElementSibling.querySelector('.goal-progress-fill').style.width = s.value+'%';
+        await save('goals', state.goals);
+      });
+    });
+    list.querySelectorAll('[data-goal-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.goals = state.goals.filter(g=>g.id!==b.dataset.goalDel); await save('goals', state.goals); renderGoalsTab(c); };
+    });
+  }
+
+  function renderNotesTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Neue Notiz</h4>
+        <input type="text" id="noteTitle" placeholder="Titel" style="width:100%;margin-bottom:8px;">
+        <textarea id="noteText" placeholder="Inhalt…" rows="3" style="width:100%;"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <input type="text" id="noteTags" placeholder="Tags, kommagetrennt" style="flex:1;">
+          <button class="btn" id="noteAdd">Speichern</button>
+        </div>
+      </div>
+      <div class="grid cols-2" id="noteList"></div>
+    `;
+    const list = document.getElementById('noteList');
+    const sorted = [...state.notes].sort((a,b)=>b.updatedAt-a.updatedAt);
+    list.innerHTML = sorted.length ? sorted.map(n=>`
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:13.5px;">${escapeHtml(n.title)}</strong>
+          <button class="btn ghost small" data-note-del="${n.id}">✕</button>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-dim);white-space:pre-wrap;">${escapeHtml(n.text)}</p>
+        <div class="row">${(n.tags||[]).map(t=>`<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
+      </div>
+    `).join('') : '<div class="empty">Noch keine Notizen.</div>';
+
+    document.getElementById('noteAdd').onclick = async ()=>{
+      const title = document.getElementById('noteTitle').value.trim();
+      const text = document.getElementById('noteText').value.trim();
+      if(!title && !text) return;
+      const tags = document.getElementById('noteTags').value.split(',').map(s=>s.trim()).filter(Boolean);
+      state.notes.push({id:uid(), title:title||'Ohne Titel', text, tags, updatedAt:Date.now()});
+      await save('notes', state.notes);
+      renderNotesTab(c);
+      toast('Notiz gespeichert');
+    };
+    list.querySelectorAll('[data-note-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.notes = state.notes.filter(n=>n.id!==b.dataset.noteDel); await save('notes', state.notes); renderNotesTab(c); };
+    });
+  }
+
+  const STICKY_COLORS = ['#ffe680','#c9ecd9','#ffd0c2','#d6e4ff','#f0d9ff'];
+  function renderMindmapTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Neue Idee</h4>
+        <div class="sticky-colors" id="stickyColors">
+          ${STICKY_COLORS.map((col,i)=>`<button class="sticky-swatch ${i===0?'selected':''}" style="background:${col}" data-color="${col}"></button>`).join('')}
+        </div>
+        <div class="row">
+          <input type="text" id="ideaInput" placeholder="Kurzer Gedanke, Idee, Verbindung…" style="flex:1;">
+          <button class="btn" id="ideaAdd">Anheften</button>
+        </div>
+      </div>
+      <div class="sticky-board" id="stickyBoard"></div>
+    `;
+    let selectedColor = STICKY_COLORS[0];
+    document.getElementById('stickyColors').onclick = e=>{
+      const sw = e.target.closest('[data-color]');
+      if(!sw) return;
+      selectedColor = sw.dataset.color;
+      document.querySelectorAll('.sticky-swatch').forEach(s=>s.classList.toggle('selected', s===sw));
+    };
+    const board = document.getElementById('stickyBoard');
+    board.innerHTML = state.notesBoard.length ? state.notesBoard.map(n=>`
+      <div class="sticky-note" style="background:${n.color}">
+        <button class="sticky-del" data-idea-del="${n.id}">✕</button>
+        <div style="font-size:13px;font-weight:600;color:#17150f;white-space:pre-wrap;">${escapeHtml(n.text)}</div>
+      </div>
+    `).join('') : '<div class="empty">Noch keine Ideen angeheftet. Beginne dein Mind Map.</div>';
+
+    document.getElementById('ideaAdd').onclick = async ()=>{
+      const txt = document.getElementById('ideaInput').value.trim();
+      if(!txt) return;
+      state.notesBoard.push({id:uid(), text:txt, color:selectedColor});
+      document.getElementById('ideaInput').value='';
+      await save('notesBoard', state.notesBoard);
+      renderMindmapTab(c);
+      toast('Idee angeheftet');
+    };
+    board.onclick = async e=>{
+      const del = e.target.closest('[data-idea-del]');
+      if(del){ state.notesBoard = state.notesBoard.filter(n=>n.id!==del.dataset.ideaDel); await save('notesBoard', state.notesBoard); renderMindmapTab(c); }
+    };
+  }
+
+  function renderFinanceTab(c){
+    const balance = state.finance.reduce((s,f)=>s + (f.type==='income'? Number(f.amount) : -Number(f.amount)), 0);
+    const income = state.finance.filter(f=>f.type==='income').reduce((s,f)=>s+Number(f.amount),0);
+    const expense = state.finance.filter(f=>f.type==='expense').reduce((s,f)=>s+Number(f.amount),0);
+    c.innerHTML = `
+      <div class="panel balance-hero">
+        <div>
+          <div class="label mono" style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Saldo</div>
+          <div class="balance-value ${balance<0?'neg':'pos'}">${balance.toFixed(2)} €</div>
+        </div>
+        <div class="row">
+          <div class="tag" style="color:var(--good);border-color:var(--good);">Einnahmen ${income.toFixed(2)} €</div>
+          <div class="tag" style="color:var(--danger);border-color:var(--danger);">Ausgaben ${expense.toFixed(2)} €</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h4>Buchung hinzufügen</h4>
+        <div class="row">
+          <select id="finType"><option value="expense">Ausgabe</option><option value="income">Einnahme</option></select>
+          <input type="text" id="finLabel" placeholder="Beschreibung" style="flex:1;min-width:140px;">
+          <input type="number" id="finAmount" placeholder="Betrag €" style="width:110px;">
+          <button class="btn" id="finAdd">Buchen</button>
+        </div>
+      </div>
+      <div class="panel"><h4>Verlauf</h4><div id="finList"></div></div>
+    `;
+    const list = document.getElementById('finList');
+    const sorted = [...state.finance].sort((a,b)=>b.date-a.date);
+    list.innerHTML = sorted.length ? sorted.map(f=>`
+      <div class="fin-row">
+        <span class="tag">${new Date(f.date).toLocaleDateString('de-DE')}</span>
+        <span style="flex:1;font-size:13px;">${escapeHtml(f.label)}</span>
+        <span class="fin-amount ${f.type} mono">${f.type==='income'?'+':'−'}${Number(f.amount).toFixed(2)} €</span>
+        <button class="btn ghost small" data-fin-del="${f.id}">✕</button>
+      </div>
+    `).join('') : '<div class="empty">Noch keine Buchungen.</div>';
+
+    document.getElementById('finAdd').onclick = async ()=>{
+      const label = document.getElementById('finLabel').value.trim();
+      const amount = Number(document.getElementById('finAmount').value);
+      if(!label || !amount) return;
+      state.finance.push({id:uid(), date:Date.now(), type:document.getElementById('finType').value, label, amount});
+      await save('finance', state.finance);
+      renderFinanceTab(c);
+      toast('Buchung gespeichert');
+    };
+    list.querySelectorAll('[data-fin-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.finance = state.finance.filter(f=>f.id!==b.dataset.finDel); await save('finance', state.finance); renderFinanceTab(c); };
+    });
+  }
+
+  /* ================= DATEN & ANALYSE ================= */
+  function renderData(){
+    const c = document.getElementById('dataContent');
+    const days = last7Days();
+
+    const habitPct = days.map(d=>{
+      if(state.habits.length===0) return 0;
+      const done = state.habits.filter(h=>h.history && h.history[d]).length;
+      return Math.round((done/state.habits.length)*100);
+    });
+    const dwMinutes = days.map(d=>state.deepwork.filter(x=>x.date===d).reduce((s,x)=>s+Number(x.duration||0),0));
+    const tasksDone = days.map(d=>state.tasks.filter(x=>x.completedAt===d).length);
+    const moodSeries = [...state.journal].sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);
+
+    c.innerHTML = `
+      <div class="grid cols-2">
+        <div class="panel">
+          <h4>Habit-Erfüllung — letzte 7 Tage</h4>
+          ${barChart(days.map((d,i)=>({label:fmtDate(d), value:habitPct[i]})), 100, '%')}
+        </div>
+        <div class="panel">
+          <h4>Deep Work — Minuten pro Tag</h4>
+          ${barChart(days.map((d,i)=>({label:fmtDate(d), value:dwMinutes[i]})), Math.max(60,...dwMinutes), 'min', true)}
+        </div>
+        <div class="panel">
+          <h4>Erledigte Aufgaben pro Tag</h4>
+          ${barChart(days.map((d,i)=>({label:fmtDate(d), value:tasksDone[i]})), Math.max(3,...tasksDone), '')}
+        </div>
+        <div class="panel">
+          <h4>Stimmungsverlauf (Journal)</h4>
+          ${moodSeries.length ? moodLine(moodSeries) : '<div class="empty">Noch keine Journal-Daten für einen Trend.</div>'}
+        </div>
+      </div>
+    `;
+  }
+
+  function barChart(items, max, unit, dim){
+    max = max || 1;
+    return `<div class="bars">${items.map(it=>{
+      const h = Math.max(2, Math.round((it.value/max)*100));
+      return `<div style="flex:1;text-align:center;">
+        <div style="height:100px;display:flex;align-items:flex-end;">
+          <div class="bar ${dim?'dim':''}" style="height:${h}px;width:100%;" title="${it.value}${unit}"></div>
+        </div>
+        <div class="bar-label">${it.label}<br>${it.value}${unit}</div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function moodLine(entries){
+    const w = 100/(entries.length-1||1);
+    const points = entries.map((e,i)=> `${i*w},${100-(Number(e.mood)/5)*90-5}`).join(' ');
+    return `<svg viewBox="0 0 100 100" style="width:100%;height:120px;" preserveAspectRatio="none">
+      <polyline points="${points}" fill="none" stroke="var(--accent-2)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      ${entries.map((e,i)=>`<circle cx="${i*w}" cy="${100-(Number(e.mood)/5)*90-5}" r="1.6" fill="var(--accent)"/>`).join('')}
+    </svg>
+    <div class="row" style="justify-content:space-between;font-size:10px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;">
+      <span>${fmtDate(entries[0].date)}</span><span>${fmtDate(entries[entries.length-1].date)}</span>
+    </div>`;
+  }
+
+  /* ================= COMMUNITY ================= */
+  document.getElementById('communityAdd').addEventListener('click', async ()=>{
+    const input = document.getElementById('communityInput');
+    if(!input.value.trim()) return;
+    state.community.unshift({id:uid(), date:Date.now(), mood:document.getElementById('communityMood').value, text:input.value.trim()});
+    input.value='';
+    await save('community', state.community);
+    renderCommunity();
+    toast('Eintrag gepostet');
+  });
+  function renderCommunity(){
+    const feed = document.getElementById('communityFeed');
+    feed.innerHTML = state.community.length ? state.community.map(p=>`
+      <div class="panel" style="margin-bottom:10px;">
+        <div class="row" style="justify-content:space-between;">
+          <span style="font-size:20px;">${p.mood}</span>
+          <button class="btn ghost small" data-comm-del="${p.id}">✕</button>
+        </div>
+        <p style="font-size:13.5px;margin:8px 0 4px 0;">${escapeHtml(p.text)}</p>
+        <span class="tag mono">${new Date(p.date).toLocaleString('de-DE')}</span>
+      </div>
+    `).join('') : '<div class="empty">Noch keine Einträge im Logbuch.</div>';
+    feed.querySelectorAll('[data-comm-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.community = state.community.filter(p=>p.id!==b.dataset.commDel); await save('community', state.community); renderCommunity(); };
+    });
+  }
+
+  /* ================= BILDUNG ================= */
+  let eduTab = 'essays';
+  document.getElementById('eduTabs').addEventListener('click', e=>{
+    const btn = e.target.closest('.subtab');
+    if(!btn) return;
+    eduTab = btn.dataset.tab;
+    document.querySelectorAll('#eduTabs .subtab').forEach(b=>b.classList.toggle('active', b===btn));
+    renderEdu();
+  });
+  function renderEdu(){
+    const c = document.getElementById('eduContent');
+    if(eduTab==='essays') return renderEssaysTab(c);
+    if(eduTab==='reading') return renderReadingTab(c);
+    if(eduTab==='videos') return renderVideosTab(c);
+    if(eduTab==='resources') return renderResourcesTab(c);
+  }
+
+  function renderEssaysTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Neuer Essay</h4>
+        <input type="text" id="essayTitle" placeholder="Titel" style="width:100%;margin-bottom:8px;">
+        <input type="text" id="essayTag" placeholder="Tag (optional)" style="width:100%;margin-bottom:8px;">
+        <textarea id="essayBody" rows="5" placeholder="Schreib deine Gedanken, Frameworks, mentale Modelle…" style="width:100%;"></textarea>
+        <div style="margin-top:8px;"><button class="btn" id="essayAdd">Veröffentlichen</button></div>
+      </div>
+      <div id="essayList"></div>
+    `;
+    const list = document.getElementById('essayList');
+    const sorted = [...state.essays].sort((a,b)=>b.date-a.date);
+    list.innerHTML = sorted.length ? sorted.map(es=>{
+      const short = es.body.length>220 ? es.body.slice(0,220)+'…' : es.body;
+      const needsToggle = es.body.length>220;
+      return `<div class="card essay-card" data-essay-card="${es.id}">
+        <div class="essay-meta">
+          <span class="tag">${new Date(es.date).toLocaleDateString('de-DE',{day:'2-digit',month:'long',year:'numeric'})}</span>
+          ${es.tag?`<span class="tag" style="color:var(--accent);border-color:var(--accent);">${escapeHtml(es.tag)}</span>`:''}
+          <button class="btn ghost small" data-essay-del="${es.id}" style="margin-left:auto;">✕</button>
+        </div>
+        <h5 class="essay-title">${escapeHtml(es.title)}</h5>
+        <div class="essay-excerpt short">${escapeHtml(short)}</div>
+        <div class="essay-full essay-excerpt">${escapeHtml(es.body)}</div>
+        ${needsToggle?`<button class="essay-toggle" data-essay-toggle="${es.id}">Weiterlesen ↓</button>`:''}
+      </div>`;
+    }).join('') : '<div class="empty">Noch keine Essays verfasst.</div>';
+
+    document.getElementById('essayAdd').onclick = async ()=>{
+      const title = document.getElementById('essayTitle').value.trim();
+      const body = document.getElementById('essayBody').value.trim();
+      if(!title || !body) return;
+      state.essays.unshift({id:uid(), date:Date.now(), title, tag:document.getElementById('essayTag').value.trim(), body});
+      await save('essays', state.essays);
+      renderEssaysTab(c);
+      toast('Essay veröffentlicht');
+    };
+    list.querySelectorAll('[data-essay-toggle]').forEach(b=>{
+      b.onclick = ()=>{
+        const card = b.closest('.essay-card');
+        card.classList.toggle('expanded');
+        b.textContent = card.classList.contains('expanded') ? 'Weniger ↑' : 'Weiterlesen ↓';
+      };
+    });
+    list.querySelectorAll('[data-essay-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.essays = state.essays.filter(x=>x.id!==b.dataset.essayDel); await save('essays', state.essays); renderEssaysTab(c); };
+    });
+  }
+
+  function extractYouTubeId(url){
+    const m = url.match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  function renderVideosTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Video hinzufügen</h4>
+        <div class="row">
+          <input type="text" id="videoTitle" placeholder="Titel" style="flex:1;min-width:140px;">
+          <input type="url" id="videoUrl" placeholder="YouTube-Link" style="flex:1;min-width:160px;">
+          <input type="text" id="videoTag" placeholder="Tag">
+          <button class="btn" id="videoAdd">Hinzufügen</button>
+        </div>
+      </div>
+      <div class="grid cols-2" id="videoList"></div>
+    `;
+    const list = document.getElementById('videoList');
+    list.innerHTML = state.videos.length ? state.videos.map(v=>{
+      const ytid = extractYouTubeId(v.url);
+      return `<div class="card video-card">
+        <div class="video-embed">${ytid ? `<iframe src="https://www.youtube.com/embed/${ytid}" title="${escapeHtml(v.title)}" allowfullscreen></iframe>` : `<div class="book-cover-fallback" style="position:absolute;inset:0;">Kein gültiger YouTube-Link</div>`}</div>
+        <div class="video-body">
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:13.5px;">${escapeHtml(v.title)}</strong>
+            <button class="btn ghost small" data-video-del="${v.id}">✕</button>
+          </div>
+          ${v.tag?`<span class="tag" style="margin-top:6px;display:inline-block;">${escapeHtml(v.tag)}</span>`:''}
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty">Noch keine Videos in der Bibliothek.</div>';
+
+    document.getElementById('videoAdd').onclick = async ()=>{
+      const title = document.getElementById('videoTitle').value.trim();
+      const url = document.getElementById('videoUrl').value.trim();
+      if(!title || !url) return;
+      state.videos.push({id:uid(), title, url, tag:document.getElementById('videoTag').value.trim()});
+      await save('videos', state.videos);
+      renderVideosTab(c);
+      toast('Video hinzugefügt');
+    };
+    list.querySelectorAll('[data-video-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.videos = state.videos.filter(v=>v.id!==b.dataset.videoDel); await save('videos', state.videos); renderVideosTab(c); };
+    });
+  }
+  function renderReadingTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Buch hinzufügen</h4>
+        <div class="row">
+          <input type="text" id="bookTitle" placeholder="Titel">
+          <input type="text" id="bookAuthor" placeholder="Autor">
+          <select id="bookStatus"><option value="want">Möchte lesen</option><option value="reading">Lese gerade</option><option value="done">Gelesen</option></select>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <input type="url" id="bookCover" placeholder="Cover-Bild-URL (optional)" style="flex:1;">
+          <button class="btn" id="bookAdd">Hinzufügen</button>
+        </div>
+      </div>
+      <div class="grid cols-4" id="bookList"></div>
+    `;
+    const list = document.getElementById('bookList');
+    list.innerHTML = state.reading.length ? state.reading.map(b=>`
+      <div class="card book-card">
+        ${b.cover
+          ? `<img class="book-cover" src="${escapeHtml(b.cover)}" alt="${escapeHtml(b.title)}" onerror="this.outerHTML='<div class=book-cover-fallback>${escapeHtml(b.title)}</div>';">`
+          : `<div class="book-cover-fallback">${escapeHtml(b.title)}</div>`}
+        <div class="book-body">
+          <strong style="font-size:13px;">${escapeHtml(b.title)}</strong>
+          <p style="font-size:11.5px;color:var(--text-dim);margin:0;">${escapeHtml(b.author||'Unbekannt')}</p>
+          <select data-book-status="${b.id}" style="width:100%;">
+            <option value="want" ${b.status==='want'?'selected':''}>Möchte lesen</option>
+            <option value="reading" ${b.status==='reading'?'selected':''}>Lese gerade</option>
+            <option value="done" ${b.status==='done'?'selected':''}>Gelesen</option>
+          </select>
+          <button class="btn ghost small" data-book-del="${b.id}">Entfernen</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty">Noch keine Bücher in der Liste.</div>';
+
+    document.getElementById('bookAdd').onclick = async ()=>{
+      const title = document.getElementById('bookTitle').value.trim();
+      if(!title) return;
+      state.reading.push({id:uid(), title, author:document.getElementById('bookAuthor').value.trim(), status:document.getElementById('bookStatus').value, cover:document.getElementById('bookCover').value.trim()});
+      await save('reading', state.reading);
+      renderReadingTab(c);
+      toast('Buch hinzugefügt');
+    };
+    list.querySelectorAll('[data-book-status]').forEach(s=>{
+      s.addEventListener('change', async ()=>{
+        const b = state.reading.find(x=>x.id===s.dataset.bookStatus);
+        if(b) b.status = s.value;
+        await save('reading', state.reading);
+      });
+    });
+    list.querySelectorAll('[data-book-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.reading = state.reading.filter(x=>x.id!==b.dataset.bookDel); await save('reading', state.reading); renderReadingTab(c); };
+    });
+  }
+  function renderResourcesTab(c){
+    c.innerHTML = `
+      <div class="panel">
+        <h4>Ressource hinzufügen</h4>
+        <div class="row">
+          <input type="text" id="resTitle" placeholder="Titel">
+          <input type="url" id="resUrl" placeholder="https://…">
+          <input type="text" id="resTag" placeholder="Tag">
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <input type="url" id="resImage" placeholder="Bild-URL (optional)" style="flex:1;">
+          <textarea id="resNote" placeholder="Kurzbeschreibung (optional)" rows="1" style="flex:1;"></textarea>
+          <button class="btn" id="resAdd">Hinzufügen</button>
+        </div>
+      </div>
+      <div id="resList"></div>
+    `;
+    const list = document.getElementById('resList');
+    list.innerHTML = state.resources.length ? state.resources.map(r=>`
+      <div class="card link-card">
+        ${r.image
+          ? `<img class="link-thumb" src="${escapeHtml(r.image)}" alt="" onerror="this.outerHTML='<div class=link-thumb-fallback>🔗</div>';">`
+          : `<div class="link-thumb-fallback">🔗</div>`}
+        <div style="flex:1;">
+          <div class="row" style="justify-content:space-between;">
+            <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" style="font-size:13.5px;font-weight:600;">${escapeHtml(r.title)}</a>
+            <button class="btn ghost small" data-res-del="${r.id}">✕</button>
+          </div>
+          ${r.note?`<p style="font-size:12px;color:var(--text-dim);margin:4px 0;">${escapeHtml(r.note)}</p>`:''}
+          ${r.tag?`<span class="tag">${escapeHtml(r.tag)}</span>`:''}
+        </div>
+      </div>
+    `).join('') : '<div class="empty">Noch keine Ressourcen gespeichert.</div>';
+
+    document.getElementById('resAdd').onclick = async ()=>{
+      const title = document.getElementById('resTitle').value.trim();
+      const url = document.getElementById('resUrl').value.trim();
+      if(!title || !url) return;
+      state.resources.push({id:uid(), title, url, tag:document.getElementById('resTag').value.trim(), image:document.getElementById('resImage').value.trim(), note:document.getElementById('resNote').value.trim()});
+      await save('resources', state.resources);
+      renderResourcesTab(c);
+      toast('Ressource gespeichert');
+    };
+    list.querySelectorAll('[data-res-del]').forEach(b=>{
+      b.onclick = async ()=>{ state.resources = state.resources.filter(r=>r.id!==b.dataset.resDel); await save('resources', state.resources); renderResourcesTab(c); };
+    });
+  }
+
+  /* ================= SETTINGS ================= */
+  function renderSettings(){
+    document.getElementById('profileName').value = state.settings.profile.name || '';
+    document.getElementById('profileRole').value = state.settings.profile.role || '';
+    document.getElementById('profileSave').onclick = async ()=>{
+      state.settings.profile = {
+        name: document.getElementById('profileName').value.trim(),
+        role: document.getElementById('profileRole').value.trim()
+      };
+      await save('settings', state.settings);
+      toast('Profil gespeichert');
+      updateGreetSub();
+    };
+    const c = document.getElementById('settingsModules');
+    const labels = {lifestyle:'Lifestyle & Hobbys', operations:'Operationen', data:'Daten & Analyse', community:'Community', education:'Bildung'};
+    c.innerHTML = Object.keys(labels).map(k=>`
+      <div class="settings-row">
+        <span style="font-size:13.5px;">${labels[k]}</span>
+        <button class="switch ${state.settings.modules[k]?'on':''}" data-mod-toggle="${k}"><span class="knob"></span></button>
+      </div>
+    `).join('');
+    c.querySelectorAll('[data-mod-toggle]').forEach(b=>{
+      b.onclick = async ()=>{
+        const k = b.dataset.modToggle;
+        state.settings.modules[k] = !state.settings.modules[k];
+        b.classList.toggle('on', state.settings.modules[k]);
+        await save('settings', state.settings);
+        applyModuleVisibility();
+      };
+    });
+  }
+  document.getElementById('resetAll').addEventListener('click', async ()=>{
+    if(!confirm('Wirklich alle Daten unwiderruflich löschen?')) return;
+    const keys = ['habits','journal','workouts','meditation','tasks','deepwork','goals','notes','reading','resources','community','settings','hero','essays','videos','supplements','notesBoard','finance'];
+    for(const k of keys){ await window.storage.delete(k, false).catch(()=>{}); }
+    location.reload();
+  });
+
+  /* ---------------- init ---------------- */
+  async function init(){
+    await loadAll();
+    applyModuleVisibility();
+    updateGreetSub();
+    tickClock();
+    setInterval(tickClock, 1000);
+    showSection('overview');
+  }
+  init();
+
+})();
+</script>
+</body>
+</html>
